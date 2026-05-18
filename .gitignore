@@ -1,0 +1,6 @@
+bin/
+obj/
+.playwright/
+node_modules/
+*.user
+*.suo
