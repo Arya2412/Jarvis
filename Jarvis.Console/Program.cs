@@ -5,6 +5,8 @@ using Jarvis.Core.Tools;
 using Jarvis.Core.Tools.Weather;
 using Jarvis.Core.Orchestration;
 using System;
+using Jarvis.Core.Services;
+using Jarvis.Core.Tools.Transport;
 
 // ─────────────────────────────────────────────────────────────
 //  JARVIS — Console Entry Point
@@ -43,9 +45,11 @@ services.AddSingleton(jarvisConfig);
 services.AddSingleton<ToolRegistry>();
 services.AddSingleton<ConversationMemory>();
 services.AddSingleton<JarvisOrchestrator>();
+services.AddSingleton<PlaywrightService>();
 
 // Tools (add new tools here as you build them)
 services.AddSingleton<WeatherTool>();
+services.AddSingleton<RedBusTool>();
 
 var provider = services.BuildServiceProvider();
 
@@ -53,6 +57,7 @@ var provider = services.BuildServiceProvider();
 Console.WriteLine("\n📦 Loading tools...");
 var registry = provider.GetRequiredService<ToolRegistry>();
 registry.Register(provider.GetRequiredService<WeatherTool>());
+registry.Register(provider.GetRequiredService<RedBusTool>());
 Console.WriteLine($"   ✅ {registry.Count} tool(s) ready.\n");
 
 // ── 4. Set up conversation memory with system prompt ─────────
@@ -84,6 +89,7 @@ while (true)
         Console.ForegroundColor = ConsoleColor.Cyan;
         Console.WriteLine($"\n  {jarvisConfig.AssistantName}: Goodbye, {jarvisConfig.UserName}. Have a great day!\n");
         Console.ResetColor();
+        await provider.GetRequiredService<PlaywrightService>().DisposeAsync();
         break;
     }
 
