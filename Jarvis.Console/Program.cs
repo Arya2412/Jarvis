@@ -7,6 +7,7 @@ using Jarvis.Core.Orchestration;
 using System;
 using Jarvis.Core.Services;
 using Jarvis.Core.Tools.Transport;
+using Jarvis.Core.Session;
 
 
 // ─────────────────────────────────────────────────────────────
@@ -47,6 +48,7 @@ services.AddSingleton<ToolRegistry>();
 services.AddSingleton<ConversationMemory>();
 services.AddSingleton<JarvisOrchestrator>();
 services.AddSingleton<PlaywrightService>();
+services.AddSingleton<SessionState>();
 
 // Tools (add new tools here as you build them)
 services.AddSingleton<WeatherTool>();

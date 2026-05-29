@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Playwright;
 using Jarvis.Core.Models;
 using Jarvis.Core.Services;
+using Jarvis.Core.Session;
 
 namespace Jarvis.Core.Tools.Transport;
 
@@ -17,6 +18,7 @@ namespace Jarvis.Core.Tools.Transport;
 public class RedBusTool : IToolHandler
 {
     private readonly PlaywrightService _playwright;
+    private readonly SessionState _session;
 
     public string Name => "search_buses";
     public string Description =>
@@ -50,9 +52,10 @@ public class RedBusTool : IToolHandler
             ["coimbatore"]  = ("113",  "coimbatore"),
         };
 
-    public RedBusTool(PlaywrightService playwright)
+    public RedBusTool(PlaywrightService playwright, SessionState session)
     {
         _playwright = playwright;
+        _session = session;
     }
 
     public object GetParameterSchema() => new
@@ -86,6 +89,14 @@ public class RedBusTool : IToolHandler
         var date = args.GetProperty("date").GetString()?.Trim() ?? "";
 
         Console.WriteLine($"  [RedBus] Searching buses: {from} → {to} on {date}");
+
+        // If a previous booking session is still open, destroy it
+        // User is starting a fresh search — old page is no longer relevant
+        if (_session.IsActive())
+        {
+            Console.WriteLine("  [RedBus] Destroying previous active session before new search.");
+            await _session.DestroyAsync("new search started");
+        }
 
         // Validate cities
         if (!CityMap.TryGetValue(from, out var fromCity))
@@ -144,6 +155,7 @@ public class RedBusTool : IToolHandler
             Console.WriteLine($"  [RedBus] Found {busCards.Count} buses.");
 
             var results = new StringBuilder();
+            var ariaLabels = new List<string>(); 
             results.AppendLine($"Buses from {from} to {to} on {date}:");
             results.AppendLine($"Total found: {busCards.Count} buses\n");
 
@@ -159,6 +171,8 @@ public class RedBusTool : IToolHandler
                 if (bus == null) continue;
 
                 count++;
+
+                ariaLabels.Add(ariaLabel);
                 results.AppendLine($"{count}. {bus.OperatorName}");
                 results.AppendLine($"   Type: {bus.BusType}");
                 results.AppendLine($"   Departs: {bus.DepartureTime} → Arrives: {bus.ArrivalTime} ({bus.Duration})");
@@ -176,6 +190,8 @@ public class RedBusTool : IToolHandler
                        "RedBus page structure may have changed.";
 
             results.AppendLine($"(Showing top {count} of {busCards.Count} results)");
+            _session.OnSearchCompleted(page!, ariaLabels);
+            page = null; // Don't close page in finally since we're storing it in session
             return results.ToString();
         }
         catch (Exception ex)
@@ -185,9 +201,11 @@ public class RedBusTool : IToolHandler
         }
         finally
         {
-            // Always close the page after scraping
             if (page != null)
+            {
+                Console.WriteLine("  [RedBus] Closing page due to error.");
                 await page.CloseAsync();
+            }
         }
     }
 
